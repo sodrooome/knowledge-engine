@@ -231,6 +231,30 @@
 
     <section class="release">
       <div class="release-head">
+        <span class="ver">v0.1.3</span>
+        <span class="release-date">2027-01-01</span>
+      </div>
+      <p class="release-note">Re-indexing now keeps the index in step with the vault: edited, deleted and renamed notes leave no stale chunks behind.</p>
+      <div class="group fixed">
+        <p class="group-label">Fixed</p>
+        <ul>
+          <li><b>Edited notes left their old chunks behind</b>: <code>index</code> purged a note's rows by <code>documentId</code>, a hash of its content, so after an edit the old version stayed searchable. It now purges by the note's vault-relative path</li>
+          <li><b>A failed embedding call dropped the note</b>: <code>index</code> deleted a note's rows before embedding it, so a provider outage or rate limit left the note unsearchable until the next run. It now embeds first and only then replaces the rows</li>
+          <li><b>Deleted and renamed notes stayed searchable</b>: at the end of a run, <code>index</code> now removes the rows of every path no longer in the vault</li>
+        </ul>
+      </div>
+      <div class="group added">
+        <p class="group-label">Added</p>
+        <ul>
+          <li><code>LanceDBVectorStore.deleteBySource(sourcePath)</code>: remove every chunk of a note by its path</li>
+          <li><code>LanceDBVectorStore.listSources()</code>: every distinct note path that has rows</li>
+          <li><b>Regression coverage</b>: <code>tests/store/LanceDBVectorStore.integration.test.ts</code> — purging every version of an edited note by path, a path with a quote, and listing paths after a delete</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="release">
+      <div class="release-head">
         <span class="ver">v0.1.2</span>
         <span class="release-date">2026-08-30</span>
       </div>
