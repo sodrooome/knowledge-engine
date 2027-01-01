@@ -1,6 +1,6 @@
 {
   "name": "knowledge-engine",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Personal knowledge engine with semantic search over Obsidian vaults",
   "type": "module",
   "main": "dist/wiring.js",
