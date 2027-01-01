@@ -9,10 +9,12 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); versions
 
 - **Re-indexing an edited note left the old version's chunks behind** — `index` purged a note's rows by `documentId`, a hash of the note's content, so after an edit it deleted by the new hash and the old version's rows stayed searchable. It now purges by the note's vault-relative path.
 - **A failed embedding call dropped the note from the index** — `index` deleted a note's rows before embedding it, so if the provider failed (outage, rate limit) the note stayed unsearchable until the next successful run. It now embeds first and only then replaces the rows.
+- **Deleted and renamed notes stayed searchable** — `index` only visited notes that still exist, so a deleted note kept its rows and a renamed one was found under both paths. At the end of a run it now removes the rows of every path no longer in the vault.
 
 ### Added
 
 - `LanceDBVectorStore.deleteBySource(sourcePath)` — remove every chunk of a note by its path.
+- `LanceDBVectorStore.listSources()` — every distinct note path that has rows.
 
 ### Planned
 

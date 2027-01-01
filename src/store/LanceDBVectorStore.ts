@@ -47,6 +47,8 @@ export interface LanceDBVectorStore {
    * edited note, whose content hash (documentId) has changed.
    */
   deleteBySource(sourcePath: string): Promise<void>;
+  /** Every distinct vault-relative path that has rows, sorted. */
+  listSources(): Promise<string[]>;
   countRows(): Promise<number>;
 }
 
@@ -282,6 +284,17 @@ export async function createLanceDBVectorStore(
     async deleteBySource(sourcePath: string): Promise<void> {
       // Paths are user data: double any single quote for the SQL string literal.
       await table.delete(`source_path = '${sourcePath.replaceAll("'", "''")}'`);
+    },
+
+    async listSources(): Promise<string[]> {
+      // ponytail: scans the source_path column of every row; fine for a
+      // personal vault, add a scalar index if tables reach millions of rows.
+      const rows = await table.query().select(["source_path"]).toArray();
+      const paths = new Set<string>();
+      for (const row of rows) {
+        paths.add(asString(row as Record<string, unknown>, "source_path"));
+      }
+      return [...paths].sort();
     },
 
     async countRows(): Promise<number> {

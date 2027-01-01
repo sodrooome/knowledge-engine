@@ -159,9 +159,21 @@ async function main(): Promise<void> {
     }
   }
 
+  // Notes deleted or renamed since the last run still have rows under their
+  // old path: drop every path that is no longer in the vault.
+  const current = new Set(files.map((file) => relative(vaultRoot, file)));
+  let pruned = 0;
+  for (const source of await runtime.store.listSources()) {
+    if (!current.has(source)) {
+      await runtime.store.deleteBySource(source);
+      pruned += 1;
+      console.log(`${source} — removed (no longer in the vault)`);
+    }
+  }
+
   console.log(
     `\nDone. Indexed ${totals.indexed} notes (${totals.chunksStored} chunks), ` +
-      `${totals.empty} empty, ${totals.failed} failed.`,
+      `${totals.empty} empty, ${totals.failed} failed, ${pruned} removed.`,
   );
   if (totals.failed > 0) {
     process.exitCode = 1;
