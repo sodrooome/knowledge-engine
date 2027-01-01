@@ -74,8 +74,10 @@ async function indexNote(
   const sections = parseMarkdown(body);
   const chunks = chunkSections(documentId, relativePath, sections);
 
-  // Purge stale rows first so an emptied or shrunk note cannot leave orphans.
-  await store.deleteByDocument(documentId);
+  // Purge the note's rows by path first: its documentId is a content hash, so
+  // after an edit the old version's rows carry a different id. By path, an
+  // edited, emptied or shrunk note cannot leave orphans.
+  await store.deleteBySource(relativePath);
 
   if (chunks.length === 0) {
     return 0;

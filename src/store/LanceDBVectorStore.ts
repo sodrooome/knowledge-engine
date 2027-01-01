@@ -41,6 +41,12 @@ export interface LanceDBVectorStore {
   ): Promise<readonly VectorSearchHit[]>;
   /** Remove all chunks belonging to one document (used by future re-indexing). */
   deleteByDocument(documentId: string): Promise<void>;
+  /**
+   * Remove all chunks of one note by its vault-relative path. Unlike
+   * deleteByDocument, this also catches rows from an older version of an
+   * edited note, whose content hash (documentId) has changed.
+   */
+  deleteBySource(sourcePath: string): Promise<void>;
   countRows(): Promise<number>;
 }
 
@@ -271,6 +277,11 @@ export async function createLanceDBVectorStore(
     async deleteByDocument(documentId: string): Promise<void> {
       // document_id is a hex SHA-256 string, so single-quote quoting is safe.
       await table.delete(`document_id = '${documentId}'`);
+    },
+
+    async deleteBySource(sourcePath: string): Promise<void> {
+      // Paths are user data: double any single quote for the SQL string literal.
+      await table.delete(`source_path = '${sourcePath.replaceAll("'", "''")}'`);
     },
 
     async countRows(): Promise<number> {

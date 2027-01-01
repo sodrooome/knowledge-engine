@@ -5,6 +5,14 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); versions
 
 ## [Unreleased]
 
+### Fixed
+
+- **Re-indexing an edited note left the old version's chunks behind** — `index` purged a note's rows by `documentId`, a hash of the note's content, so after an edit it deleted by the new hash and the old version's rows stayed searchable. It now purges by the note's vault-relative path.
+
+### Added
+
+- `LanceDBVectorStore.deleteBySource(sourcePath)` — remove every chunk of a note by its path.
+
 ### Planned
 
 - Incremental indexing — skip unchanged notes on re-run (bulk indexer is the skeleton; see `planning.md`, _Decision log_)
