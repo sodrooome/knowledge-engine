@@ -12,6 +12,22 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); versions
 - Indexing through MCP — expose an `index_vault` tool so agents can keep the index fresh
 - Native Gemini embedding adapter fallback (`RETRIEVAL_DOCUMENT` vs `RETRIEVAL_QUERY` task types) if OpenRouter's OpenAI-shaped surface disappoints on retrieval quality
 
+## [0.1.3] - 2027-01-01
+
+Re-indexing now keeps the index in step with the vault: edited, deleted and renamed notes leave no stale chunks behind.
+
+### Fixed
+
+- **Re-indexing an edited note left the old version's chunks behind** — `index` purged a note's rows by `documentId`, a hash of the note's content, so after an edit it deleted by the new hash and the old version's rows stayed searchable. It now purges by the note's vault-relative path.
+- **A failed embedding call dropped the note from the index** — `index` deleted a note's rows before embedding it, so if the provider failed (outage, rate limit) the note stayed unsearchable until the next successful run. It now embeds first and only then replaces the rows.
+- **Deleted and renamed notes stayed searchable** — `index` only visited notes that still exist, so a deleted note kept its rows and a renamed one was found under both paths. At the end of a run it now removes the rows of every path no longer in the vault.
+
+### Added
+
+- `LanceDBVectorStore.deleteBySource(sourcePath)` — remove every chunk of a note by its path.
+- `LanceDBVectorStore.listSources()` — every distinct note path that has rows.
+- Regression coverage in `tests/store/LanceDBVectorStore.integration.test.ts`: `deleteBySource` removes every version of an edited note and nothing else, handles a quote in the path, and `listSources` returns each path once and drops deleted ones.
+
 ## [0.1.2] - 2026-08-30
 
 Fixes the retrieval-freshness gap identified in a vault search postmortem.

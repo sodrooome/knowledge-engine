@@ -104,3 +104,74 @@ describe("LanceDBVectorStore freshness contract", () => {
     expect(hits[0]?.chunk.text).toBe("new content");
   });
 });
+
+/**
+ * Regression coverage for re-indexing by path: `index` purges a note's rows
+ * by its vault-relative path (documentId is a content hash, so it changes on
+ * every edit) and prunes paths that are no longer in the vault.
+ */
+describe("LanceDBVectorStore purge by path", () => {
+  let dbPath: string;
+
+  beforeEach(async () => {
+    dbPath = await mkdtemp(join(tmpdir(), "knowledge-engine-lancedb-"));
+  });
+
+  afterEach(async () => {
+    await rm(dbPath, { recursive: true, force: true });
+  });
+
+  it("deleteBySource removes every version of an edited note and nothing else", async () => {
+    const store = await createLanceDBVectorStore({
+      dbPath,
+      dimensions: DIMENSIONS,
+    });
+    await store.addChunks([
+      // Two versions of one note: same path, different content hashes.
+      makeEmbeddedChunk({ id: "old-0", documentId: "hash-old" }),
+      makeEmbeddedChunk({ id: "new-0", documentId: "hash-new" }),
+      makeEmbeddedChunk({
+        id: "other-0",
+        documentId: "hash-other",
+        sourcePath: "notes/other.md",
+      }),
+    ]);
+
+    await store.deleteBySource("notes/example.md");
+
+    const hits = await store.search(VECTOR, 5);
+    expect(hits.map((hit) => hit.chunk.id)).toEqual(["other-0"]);
+  });
+
+  it("deleteBySource handles a path with a single quote", async () => {
+    const store = await createLanceDBVectorStore({
+      dbPath,
+      dimensions: DIMENSIONS,
+    });
+    await store.addChunks([
+      makeEmbeddedChunk({ sourcePath: "notes/Reader's notes.md" }),
+    ]);
+
+    await store.deleteBySource("notes/Reader's notes.md");
+
+    expect(await store.countRows()).toBe(0);
+  });
+
+  it("listSources returns each path once, sorted, and drops deleted ones", async () => {
+    const store = await createLanceDBVectorStore({
+      dbPath,
+      dimensions: DIMENSIONS,
+    });
+    await store.addChunks([
+      makeEmbeddedChunk({ id: "b-0", sourcePath: "b.md" }),
+      makeEmbeddedChunk({ id: "b-1", sourcePath: "b.md", index: 1 }),
+      makeEmbeddedChunk({ id: "a-0", sourcePath: "a.md" }),
+    ]);
+
+    expect(await store.listSources()).toEqual(["a.md", "b.md"]);
+
+    // A note deleted from the vault: index prunes its path.
+    await store.deleteBySource("b.md");
+    expect(await store.listSources()).toEqual(["a.md"]);
+  });
+});

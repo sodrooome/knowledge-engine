@@ -57,8 +57,9 @@ function collectMarkdownFiles(root: string): string[] {
 /**
  * Index a single note: parse -> chunk -> embed -> replace its rows.
  *
- * Deleting by documentId before inserting makes re-runs idempotent even when
- * a note shrank to fewer chunks than its previous version had.
+ * The note's old rows are purged by path, so re-runs are idempotent even when
+ * a note was edited or shrank to fewer chunks. Embedding runs first: if the
+ * provider fails, the note keeps its previous rows instead of vanishing.
  *
  * @returns The number of chunks stored.
  */
@@ -74,21 +75,24 @@ async function indexNote(
   const sections = parseMarkdown(body);
   const chunks = chunkSections(documentId, relativePath, sections);
 
-  // Purge stale rows first so an emptied or shrunk note cannot leave orphans.
-  await store.deleteByDocument(documentId);
-
-  if (chunks.length === 0) {
-    return 0;
-  }
-
-  const vectors = await provider.embed(
-    chunks.map((c) => c.text),
-    "document",
-  );
+  // Embed before touching the store, so a failed provider call leaves the
+  // note's previous rows searchable instead of deleting them.
+  const vectors =
+    chunks.length === 0
+      ? []
+      : await provider.embed(
+          chunks.map((c) => c.text),
+          "document",
+        );
   const embedded: EmbeddedChunk[] = chunks.map((chunk, i) => ({
     chunk,
     vector: [...vectors[i]],
   }));
+
+  // Purge by path, not documentId: the id is a content hash, so after an edit
+  // the old version's rows carry a different id. By path, an edited, emptied
+  // or shrunk note cannot leave orphans.
+  await store.deleteBySource(relativePath);
   await store.addChunks(embedded);
   return embedded.length;
 }
@@ -155,9 +159,21 @@ async function main(): Promise<void> {
     }
   }
 
+  // Notes deleted or renamed since the last run still have rows under their
+  // old path: drop every path that is no longer in the vault.
+  const current = new Set(files.map((file) => relative(vaultRoot, file)));
+  let pruned = 0;
+  for (const source of await runtime.store.listSources()) {
+    if (!current.has(source)) {
+      await runtime.store.deleteBySource(source);
+      pruned += 1;
+      console.log(`${source} — removed (no longer in the vault)`);
+    }
+  }
+
   console.log(
     `\nDone. Indexed ${totals.indexed} notes (${totals.chunksStored} chunks), ` +
-      `${totals.empty} empty, ${totals.failed} failed.`,
+      `${totals.empty} empty, ${totals.failed} failed, ${pruned} removed.`,
   );
   if (totals.failed > 0) {
     process.exitCode = 1;
